@@ -4,7 +4,7 @@ import { getWorkspaceMember } from "../../shared/middleware/auth.middleware.js";
 import { db } from "../../infrastructure/database/client.js";
 import { projects } from "../../infrastructure/database/index.js";
 import { and, eq } from "drizzle-orm";
-import { Project } from "./projects.schema.js";
+import { createProjectSchema, updateProjectSchema } from "./projects.schema.js";
 import { parseUuid } from "../../shared/utils/parseUuid.js";
 import { generateSlug } from "../../shared/utils/generateSlug.js";
 
@@ -38,7 +38,7 @@ export const getProjectById = async (req: Request, res: Response, next: NextFunc
 export const createProject = async (req: Request, res: Response, next: NextFunction) => {
   const { workspaceId } = getWorkspaceMember(req);
 
-  const validation = Project.safeParse(req.body);
+  const validation = createProjectSchema.safeParse(req.body);
   if (!validation.success) {
     return next(new AppError(400, "Invalid fields to create project"));
   }
@@ -71,7 +71,7 @@ export const editProject = async (req: Request, res: Response, next: NextFunctio
   const { workspaceId } = getWorkspaceMember(req);
   const projectId = parseUuid(req.params.projectId, "project ID");
 
-  const validation = Project.safeParse(req.body);
+  const validation = updateProjectSchema.safeParse(req.body);
   if (!validation.success) {
     return next(new AppError(400, "Invalid fields to edit project"));
   }

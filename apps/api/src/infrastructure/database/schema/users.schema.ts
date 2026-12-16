@@ -20,3 +20,10 @@ export const users = pgTable('users', {
     .notNull()
     .$onUpdate(() => new Date())
 });
+
+export const publicUserColumns = {
+  id: users.id,
+  email: users.email,
+  name: users.name,
+  avatarUrl: users.avatarUrl,
+};

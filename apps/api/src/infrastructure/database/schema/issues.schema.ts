@@ -1,7 +1,8 @@
-import { index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { foreignKey, index, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { workspaces } from "./workspaces.schema.js";
 import { projects } from "./projects.schema.js";
 import { users } from "./users.schema.js";
+import { workspaceMembers } from "./workspaceMembers.schema.js";
 
 export const issueStatusEnum = pgEnum('issue_status', ['todo', 'in_progress', 'done']);
 export const issuePriorityEnum = pgEnum('issue_priority', ['low', 'medium', 'high', 'urgent', 'none'])
