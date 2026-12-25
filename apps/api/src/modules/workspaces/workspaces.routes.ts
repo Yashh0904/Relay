@@ -13,6 +13,7 @@ router.delete('/:workspaceId', requireRole(["owner"]), deleteWorkspace);
 router.get('/:workspaceId/members', requireWorkspaceMember, getAllWorkspaceMembers);
 router.post('/:workspaceId/members', requireRole(['admin', 'owner']), addWorkspaceMember);
 router.patch('/:workspaceId/members/:userId', requireRole(['owner']), updateMemberRole);
+// Must precede /:userId or Express matches 'me' as a userId param
 router.delete('/:workspaceId/members/me', requireWorkspaceMember, leaveWorkspace);
 router.delete('/:workspaceId/members/:userId', requireRole(['owner']), removeWorkspaceMember);
 

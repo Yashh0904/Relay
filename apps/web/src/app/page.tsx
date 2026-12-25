@@ -9,7 +9,9 @@ export default function Home() {
   useEffect(() => {
     if(!isLoaded || !isSignedIn)  return;
     async function authorize() {
-      const res = await fetch('http://localhost:5000/api/users/me', { headers: { Authorization: `Bearer ${await getToken()}`}});
+      const res = await fetch('http://localhost:5000/api/users/me', { headers: { Authorization: `Bearer ${await getToken({
+        template: "dev-test",
+      })}`}});
 
       console.log(await res.json())
     }

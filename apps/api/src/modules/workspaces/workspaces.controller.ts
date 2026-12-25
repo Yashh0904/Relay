@@ -48,6 +48,7 @@ export const createWorkspace = async (req: Request, res: Response, next: NextFun
   for (let attempt = 0; attempt < 5; attempt++) {
     const slug = generateSlug(data.name);
 
+    // Retry loop stays outside the transaction — a failed query aborts the Postgres tx
     try {
       const result = await db.transaction(async (tx) => {
         const [workspace] = await tx
@@ -218,7 +219,7 @@ export const removeWorkspaceMember = async (req: Request, res: Response, next: N
   const userId = parseUuid(req.params.userId, "user ID");
 
   const reqUser = getAuthUser(req);
-  if(userId === reqUser.id){ //is this actually done or can we do redirects
+  if (userId === reqUser.id) { // Self-removal uses DELETE /members/me (enforces last-owner lock)
     return next(new AppError(403, "Unauthorized"));
   }
 
@@ -242,6 +243,7 @@ export const removeWorkspaceMember = async (req: Request, res: Response, next: N
 
     if (!removed) return null;
 
+    // Clear assigneeId explicitly because the FK references users.id, not workspace_members
     await tx
       .update(issues)
       .set({ assigneeId: null })
@@ -267,6 +269,7 @@ export const leaveWorkspace = async (req: Request, res: Response, next: NextFunc
   await db.transaction(async (tx) => {
     if (role === "owner") {
     
+      // Lock owner rows instead of COUNT(*) — Postgres forbids FOR UPDATE on aggregates
       const owners = await tx
         .select({ userId: workspaceMembers.userId })
         .from(workspaceMembers)

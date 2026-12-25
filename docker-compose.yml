@@ -24,6 +24,22 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+    container_name: relay-api
+    restart: unless-stopped
+    env_file:
+      - ./apps/api/.env
+    environment:
+      # Override localhost -> Compose service DNS name on the shared bridge network
+      DATABASE_URL: postgresql://${POSTGRES_USER:-relay}:${POSTGRES_PASSWORD:-relay}@postgres:5432/${POSTGRES_DB:-relay}
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -41,6 +41,7 @@ async function resolveWorkspaceMember(req: Request): Promise<WorkspaceMemberCont
       )
     );
 
+  // Return 404 (not 403) so non-members cannot probe whether a workspace ID exists
   if (!membership) {
     throw new AppError(404, "No such workspace");
   }
@@ -101,6 +102,7 @@ export const requireAuth = async (req: Request, _res: Response, next: NextFuncti
         name,
         avatarUrl,
       })
+      // DO UPDATE (not DO NOTHING) so concurrent first-login requests still return the row
       .onConflictDoUpdate({
         target: users.clerkUserId,
         set: { email, name, avatarUrl },

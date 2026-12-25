@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.*
+coverage
+*.log
+.git
+src/tests
+vitest.config.ts

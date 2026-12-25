@@ -84,6 +84,7 @@ async function assertIssueReferences(
           eq(workspaceMembers.workspaceId, workspaceId)
         )
       )
+      // Shared row lock prevents concurrent member removal from creating a stale assignee (TOCTOU)
       .for('share');
 
     if (!assignee) {
