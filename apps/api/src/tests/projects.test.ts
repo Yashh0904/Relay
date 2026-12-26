@@ -28,24 +28,24 @@ describe("project tests", () => {
   });
 
   test("create project returns 201 with slug", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
+    const workspace = await createWorkspaceAs(alice, "Acme");
 
     const res = await request(app)
-      .post(`/api/workspace/${ws.id}/projects`)
+      .post(`/api/workspace/${workspace.id}/projects`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`)
       .send({ name: "Core API" });
 
     expect(res.status).toBe(201);
     expect(res.body.project.name).toBe("Core API");
-    expect(res.body.project.workspaceId).toBe(ws.id);
+    expect(res.body.project.workspaceId).toBe(workspace.id);
     expect(res.body.project.slug).toMatch(/^core-api-/);
   });
 
   test("rejects empty project name", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
+    const workspace = await createWorkspaceAs(alice, "Acme");
 
     const res = await request(app)
-      .post(`/api/workspace/${ws.id}/projects`)
+      .post(`/api/workspace/${workspace.id}/projects`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`)
       .send({ name: "   " });
 
@@ -53,13 +53,13 @@ describe("project tests", () => {
   });
 
   test("list projects is scoped to workspace", async () => {
-    const wsA = await createWorkspaceAs(alice, "Workspace A");
-    const wsB = await createWorkspaceAs(alice, "Workspace B");
-    await createProjectAs(alice, wsA.id, "Alpha");
-    await createProjectAs(alice, wsB.id, "Beta");
+    const workspaceA = await createWorkspaceAs(alice, "Workspace A");
+    const workspaceB = await createWorkspaceAs(alice, "Workspace B");
+    await createProjectAs(alice, workspaceA.id, "Alpha");
+    await createProjectAs(alice, workspaceB.id, "Beta");
 
     const res = await request(app)
-      .get(`/api/workspace/${wsA.id}/projects`)
+      .get(`/api/workspace/${workspaceA.id}/projects`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
 
     expect(res.status).toBe(200);
@@ -68,51 +68,51 @@ describe("project tests", () => {
   });
 
   test("cannot fetch project from another workspace", async () => {
-    const wsA = await createWorkspaceAs(alice, "Workspace A");
-    const wsB = await createWorkspaceAs(alice, "Workspace B");
-    const projectInB = await createProjectAs(alice, wsB.id, "Secret");
+    const workspaceA = await createWorkspaceAs(alice, "Workspace A");
+    const workspaceB = await createWorkspaceAs(alice, "Workspace B");
+    const projectInB = await createProjectAs(alice, workspaceB.id, "Secret");
 
     const res = await request(app)
-      .get(`/api/workspace/${wsA.id}/projects/${projectInB.id}`)
+      .get(`/api/workspace/${workspaceA.id}/projects/${projectInB.id}`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
 
     expect(res.status).toBe(404);
   });
 
   test("non-member cannot access workspace projects", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
 
     const res = await request(app)
-      .get(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .get(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`);
 
     expect(res.status).toBe(404);
   });
 
   test("rejects invalid project UUID", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
+    const workspace = await createWorkspaceAs(alice, "Acme");
 
     const res = await request(app)
-      .get(`/api/workspace/${ws.id}/projects/not-a-uuid`)
+      .get(`/api/workspace/${workspace.id}/projects/not-a-uuid`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
 
     expect(res.status).toBe(400);
   });
 
   test("admin can update project, member cannot", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
-    await addMemberToWorkspace(ws.id, bob.id, "member");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
+    await addMemberToWorkspace(workspace.id, bob.id, "member");
 
     const memberRes = await request(app)
-      .patch(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .patch(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`)
       .send({ name: "Blocked" });
     expect(memberRes.status).toBe(403);
 
     const ownerRes = await request(app)
-      .patch(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .patch(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`)
       .send({ name: "Core API v2" });
     expect(ownerRes.status).toBe(200);
@@ -120,22 +120,22 @@ describe("project tests", () => {
   });
 
   test("owner can delete project, admin cannot, second delete returns 404", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
-    await addMemberToWorkspace(ws.id, bob.id, "admin");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
+    await addMemberToWorkspace(workspace.id, bob.id, "admin");
 
     const adminRes = await request(app)
-      .delete(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .delete(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`);
     expect(adminRes.status).toBe(403);
 
     const ownerRes = await request(app)
-      .delete(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .delete(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
     expect(ownerRes.status).toBe(204);
 
     const secondRes = await request(app)
-      .delete(`/api/workspace/${ws.id}/projects/${project.id}`)
+      .delete(`/api/workspace/${workspace.id}/projects/${project.id}`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
     expect(secondRes.status).toBe(404);
   });

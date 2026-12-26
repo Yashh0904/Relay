@@ -53,10 +53,10 @@ describe("issue tests", () => {
   }
 
   test("creates issue with caller as creatorId and supports unassigned creation", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
 
-    const res = await createIssueAs(alice, ws.id, {
+    const res = await createIssueAs(alice, workspace.id, {
       projectId: project.id,
       assigneeId: null,
       title: "Fix login bug",
@@ -72,12 +72,12 @@ describe("issue tests", () => {
   });
 
   test("rejects cross-workspace projectId and non-member assigneeId on create", async () => {
-    const wsA = await createWorkspaceAs(alice, "Workspace A");
-    const wsB = await createWorkspaceAs(alice, "Workspace B");
-    const projectInA = await createProjectAs(alice, wsA.id, "Project A");
-    const projectInB = await createProjectAs(alice, wsB.id, "Project B");
+    const workspaceA = await createWorkspaceAs(alice, "Workspace A");
+    const workspaceB = await createWorkspaceAs(alice, "Workspace B");
+    const projectInA = await createProjectAs(alice, workspaceA.id, "Project A");
+    const projectInB = await createProjectAs(alice, workspaceB.id, "Project B");
 
-    const crossProject = await createIssueAs(alice, wsA.id, {
+    const crossProject = await createIssueAs(alice, workspaceA.id, {
       projectId: projectInB.id,
       assigneeId: null,
       title: "Cross project leak",
@@ -85,7 +85,7 @@ describe("issue tests", () => {
     expect(crossProject.status).toBe(404);
 
     // Bob is not a member of Workspace A
-    const crossAssignee = await createIssueAs(alice, wsA.id, {
+    const crossAssignee = await createIssueAs(alice, workspaceA.id, {
       projectId: projectInA.id,
       assigneeId: bob.id,
       title: "Stranger assignee",
@@ -94,11 +94,11 @@ describe("issue tests", () => {
   });
 
   test("partial PATCH: member can update, omit keeps assignee, null unassigns, empty returns 400", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
-    await addMemberToWorkspace(ws.id, bob.id, "member");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
+    await addMemberToWorkspace(workspace.id, bob.id, "member");
 
-    const created = await createIssueAs(alice, ws.id, {
+    const created = await createIssueAs(alice, workspace.id, {
       projectId: project.id,
       assigneeId: bob.id,
       title: "Move me",
@@ -106,14 +106,14 @@ describe("issue tests", () => {
     const issueId = created.body.issue.id;
 
     const emptyPatch = await request(app)
-      .patch(`/api/workspace/${ws.id}/issues/${issueId}`)
+      .patch(`/api/workspace/${workspace.id}/issues/${issueId}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`)
       .send({});
     expect(emptyPatch.status).toBe(400);
 
     // Omitting assigneeId must leave Bob assigned
     const statusPatch = await request(app)
-      .patch(`/api/workspace/${ws.id}/issues/${issueId}`)
+      .patch(`/api/workspace/${workspace.id}/issues/${issueId}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`)
       .send({ status: "in_progress" });
     expect(statusPatch.status).toBe(200);
@@ -122,7 +122,7 @@ describe("issue tests", () => {
 
     // Explicit null must unassign
     const unassignPatch = await request(app)
-      .patch(`/api/workspace/${ws.id}/issues/${issueId}`)
+      .patch(`/api/workspace/${workspace.id}/issues/${issueId}`)
       .set("Authorization", `Bearer ${bob.clerkUserId}`)
       .send({ assigneeId: null });
     expect(unassignPatch.status).toBe(200);
@@ -130,33 +130,33 @@ describe("issue tests", () => {
   });
 
   test("filters issues by status/priority and paginates results", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
 
-    await createIssueAs(alice, ws.id, { projectId: project.id, assigneeId: null, title: "A", status: "todo", priority: "low" });
-    await createIssueAs(alice, ws.id, { projectId: project.id, assigneeId: null, title: "B", status: "in_progress", priority: "high" });
-    await createIssueAs(alice, ws.id, { projectId: project.id, assigneeId: null, title: "C", status: "in_progress", priority: "high" });
-    await createIssueAs(alice, ws.id, { projectId: project.id, assigneeId: null, title: "D", status: "in_progress", priority: "high" });
+    await createIssueAs(alice, workspace.id, { projectId: project.id, assigneeId: null, title: "A", status: "todo", priority: "low" });
+    await createIssueAs(alice, workspace.id, { projectId: project.id, assigneeId: null, title: "B", status: "in_progress", priority: "high" });
+    await createIssueAs(alice, workspace.id, { projectId: project.id, assigneeId: null, title: "C", status: "in_progress", priority: "high" });
+    await createIssueAs(alice, workspace.id, { projectId: project.id, assigneeId: null, title: "D", status: "in_progress", priority: "high" });
 
     const filtered = await request(app)
-      .get(`/api/workspace/${ws.id}/issues?status=in_progress&priority=high&page=1&limit=2`)
+      .get(`/api/workspace/${workspace.id}/issues?status=in_progress&priority=high&page=1&limit=2`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
     expect(filtered.status).toBe(200);
     expect(filtered.body).toHaveLength(2);
 
     const page2 = await request(app)
-      .get(`/api/workspace/${ws.id}/issues?status=in_progress&priority=high&page=2&limit=2`)
+      .get(`/api/workspace/${workspace.id}/issues?status=in_progress&priority=high&page=2&limit=2`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
     expect(page2.status).toBe(200);
     expect(page2.body).toHaveLength(1);
   });
 
   test("removing a member unassigns their issues while keeping creatorId intact", async () => {
-    const ws = await createWorkspaceAs(alice, "Acme");
-    const project = await createProjectAs(alice, ws.id, "Core API");
-    await addMemberToWorkspace(ws.id, bob.id, "member");
+    const workspace = await createWorkspaceAs(alice, "Acme");
+    const project = await createProjectAs(alice, workspace.id, "Core API");
+    await addMemberToWorkspace(workspace.id, bob.id, "member");
 
-    const created = await createIssueAs(bob, ws.id, {
+    const created = await createIssueAs(bob, workspace.id, {
       projectId: project.id,
       assigneeId: bob.id,
       title: "Bob's task",
@@ -164,7 +164,7 @@ describe("issue tests", () => {
     const issueId = created.body.issue.id;
 
     const removeRes = await request(app)
-      .delete(`/api/workspace/${ws.id}/members/${bob.id}`)
+      .delete(`/api/workspace/${workspace.id}/members/${bob.id}`)
       .set("Authorization", `Bearer ${alice.clerkUserId}`);
     expect(removeRes.status).toBe(204);
 
